@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screenplay → EPUB</title>
+<style>
+:root{color-scheme:light;--ink:#202723;--muted:#626b63;--paper:#f5f4ee;--card:#fffef9;--line:#deded4;--green:#285b49;--accent:#e7eee7}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1000px;padding:46px 24px 64px;margin:auto}header{margin:0 0 30px}h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(35px,6vw,54px);font-weight:500;letter-spacing:-.035em;line-height:1.1;margin:0 0 12px}h1 span{color:var(--green)}header p{font-size:15px;color:var(--muted);margin:0;max-width:650px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:23px;box-shadow:0 8px 28px #31362a08}h2{font-size:16px;margin:0 0 16px;font-weight:650}
+.drop{position:relative;border:1.5px dashed #9ca99f;border-radius:12px;padding:27px 15px;text-align:center;background:#f6f8f4;cursor:pointer;transition:.17s}.drop:hover,.drop.over{border-color:var(--green);background:var(--accent)}.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}.drop strong{display:block;font-size:16px;color:var(--green)}.drop small{color:var(--muted)}#fileName{margin-top:8px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.fields{display:grid;gap:13px;margin-top:19px}.fields label{display:block;font-size:13px;font-weight:600}.fields input,.fields select{width:100%;border:1px solid var(--line);margin-top:5px;padding:10px 12px;font:inherit;background:white;color:var(--ink);border-radius:8px}.fields input:focus,.fields select:focus{outline:2px solid #75a08b;outline-offset:1px}.actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}button{border:0;background:var(--green);color:white;border-radius:8px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.42;cursor:not-allowed}button.secondary{background:#edf0ea;color:var(--green)}.status{min-height:24px;margin:12px 0 0;font-size:13px;color:var(--muted)}.error{color:#a03528}.good{color:var(--green)}.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.stats[hidden]{display:none}.stat{background:#edf0ea;border-radius:8px;padding:7px 11px;color:#455449;font-size:13px}.stat b{color:var(--green);font-size:16px;margin-right:4px}
+.preview{border:1px solid var(--line);border-radius:8px;padding:20px 16px;min-height:300px;max-height:480px;overflow:auto;background:white;font-family:Georgia,"Times New Roman",serif;line-height:1.5;font-size:15px;overflow-wrap:break-word}.preview .empty{font-family:inherit;color:var(--muted);text-align:center;padding:65px 5px}.demo-link{font-size:13px;color:var(--green);background:none;padding:0;text-decoration:underline}.preview h3{font-family:"Segoe UI",sans-serif;font-size:13px;margin:1.3em 0 .75em;letter-spacing:.025em}.preview p{margin:.6em 0}.preview p.character{font-weight:bold;text-align:center;margin:1em 0 .15em}.preview p.dialogue{margin:.14em 13% .65em}.preview p.parenthetical{font-style:italic;margin:.1em 16%}.preview p.transition{text-align:right;font-weight:bold}
+.note{color:var(--muted);font-size:13px;margin:20px 1px 0}.note a{color:var(--green)}details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--muted)}summary{cursor:pointer;color:var(--green);font-weight:600}
+@media(max-width:720px){main{padding:28px 16px 44px}.layout{grid-template-columns:1fr}.card{padding:18px}.preview{max-height:390px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Screenplay <span>→ EPUB</span></h1><p>把网页电影剧本转换成可重排、可跳转场景的电子书。原文保留，排版适配 Readest、平板和电子阅读器。</p></header>
+<div class="layout">
+<section class="card">
+<h2>导入剧本</h2>
+<div class="drop" id="drop"><input id="input" type="file" accept=".html,.htm,.txt,.fountain,text/html,text/plain" aria-label="选择本地剧本文件"><strong>选择或拖入剧本文件</strong><small>HTML / TXT / Fountain</small></div>
+<div id="fileName">尚未选择文件</div>
+<div class="fields">
+<label>书名<input id="title" type="text" placeholder="The Fifth Element" maxlength="200"></label>
+<label>编剧 / 作者<input id="author" type="text" placeholder="Luc Besson; Robert Mark Kamen" maxlength="300"></label>
+<label>剧本语言<select id="language"><option value="en">English</option><option value="zh">中文</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="sr">Srpski</option><option value="und">其他 / 未指定</option></select></label>
+</div>
+<div class="actions"><button id="export" disabled>导出 EPUB</button><button id="reset" class="secondary" disabled>清空</button></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<details><summary>怎样保存网页剧本？</summary><p>在剧本网页按 Ctrl+S，选择“网页，仅 HTML”或“网页，全部”，再选择保存的 .html 文件。若页面没有可识别的剧本预格式文本，也可复制剧本正文到 TXT 文件后导入。导入后先核对预览，再导出。</p></details>
+</section>
+<section class="card">
+<h2>排版预览</h2>
+<div class="stats" id="stats" hidden></div>
+<div id="preview" class="preview"><div class="empty">导入后可预览前几段内容。<br><button class="demo-link" id="demo">试用原创示例</button></div></div>
+<p class="note" id="previewNote">预览仅展示部分内容；导出的电子书包含全部已提取剧本正文。</p>
+</section>
+</div>
+<p class="note">本工具完全在浏览器本地运行，不上传文件、不调用在线服务。剧本格式各异，场景和人物识别可能需要核对；原文中的文字与标点保留，原始空格、换行和网页样式会被重新组织。</p>
+</main>
+<script>
+"use strict";
+const enc = new TextEncoder();
+const xml = s => String(s ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+const scenePattern = /^(?:\d+[A-Z]?\s+)?(?:INT\.?\s*\/\s*EXT\.?|EXT\.?\s*\/\s*INT\.?|I\s*\/\s*E\.?|INT\.{1,3}|EXT\.{1,3}|EST\.|INT\b|EXT\b)\s*\S/i;
+const transitionPattern = /^(?:FADE\s+(?:IN|OUT|TO)|CUT\s+TO|DISSOLVE\s+TO|SMASH\s+CUT|MATCH\s+CUT|THE\s+END|CREDITS\s+ROLL|END\s+CREDITS|BLACK\s+SCREEN|INSERT\b|ANGLE\b|CLOSE\s+ON\b|CONTINUED\b).*:?$/i;
+function tidyLine(s){return s.replace(/\u00a0/g," ").trim();}
+function expandTabs(s){let o="";for(const c of s){o+=c==="\t"?" ".repeat(8-o.length%8):c;}return o;}
+function countScenes(s){return s.split(/\r?\n/).filter(l=>scenePattern.test(tidyLine(l))).length;}
+function cleanDOMText(root){
+  const block=new Set(["ADDRESS","ARTICLE","ASIDE","BLOCKQUOTE","DIV","DL","DT","DD","FIGCAPTION","FIGURE","FOOTER","H1","H2","H3","H4","H5","H6","HEADER","HR","LI","MAIN","NAV","OL","P","SECTION","TABLE","TD","TH","TR","UL","PRE"]);
+  let result="";
+  function walk(n){
+    if(n.nodeType===3){result+=n.nodeValue;return;}
+    if(n.nodeType!==1 && n.nodeType!==9 && n.nodeType!==11)return;
+    const tag=n.tagName||"";
+    if(["SCRIPT","STYLE","NOSCRIPT","SVG","IFRAME","TEMPLATE"].includes(tag))return;
+    if(tag==="BR"){result+="\n";return;}
+    const isBlock=block.has(tag);
+    if(isBlock && result && !result.endsWith("\n"))result+="\n";
+    for(const child of n.childNodes)walk(child);
+    if(isBlock && !result.endsWith("\n"))result+="\n";
+    if(["P","DIV","LI","H1","H2","H3","H4","H5","H6"].includes(tag))result+="\n";
+  }
+  walk(root);return result;
+}
+function extractInput(raw, filename){
+  if(!/\.html?$/i.test(filename) && !/<(?:!doctype\s+html|html|head|body|pre)\b/i.test(raw.slice(0,2000)))return {text:raw,method:"纯文本",suggestedTitle:""};
+  const doc=new DOMParser().parseFromString(raw,"text/html");
+  const pre=[...doc.querySelectorAll("pre")].map(e=>cleanDOMText(e).trimEnd()).filter(t=>t.trim().length>0);
+  let extracted="", method="";
+  if(pre.length){
+    extracted=pre.join("\n\n");
+    method=countScenes(extracted)>0?"剧本预格式文本":"预格式文本（请核对正文）";
+  }else{
+    const body=doc.body||doc.documentElement;
+    for(const e of body.querySelectorAll("nav,header,footer,aside,[role=navigation],script,style,noscript"))e.remove();
+    extracted=cleanDOMText(body);method="网页正文（请核对是否含网页杂项）";
+  }
+  return {text:extracted,method,suggestedTitle:(doc.title||"").trim()};
+}
+function isCue(text,indent,base,next,blankBefore){
+  if(!text || text.length>48 || scenePattern.test(text) || transitionPattern.test(text) || /^\(.*\)$/.test(text) || /[.!?;:]$/.test(text))return false;
+  if(text.startsWith("@"))return true;
+  // Upper-case names and modifiers, with at least one letter.
+  const letters=text.match(/\p{L}/gu)||[];
+  if(!letters.length || text!==text.toUpperCase() || !/^[\p{L}\p{N}\s'’\-–.()/#,&]+$/u.test(text))return false;
+  if(!next || scenePattern.test(next.t) || transitionPattern.test(next.t))return false;
+  if(indent>=base+5)return true;
+  // Fountain/flat text: a cue is isolated and followed immediately by speech.
+  return blankBefore && !next.blank && (next.indent>indent || /[a-z\p{Ll}]/u.test(next.t) || /^\(/.test(next.t));
+}
+function parseScreenplay(input){
+  let raw=String(input||"").replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").replace(/\u00a0/g," ");
+  const rows=raw.split("\n").map(line=>{const x=expandTabs(line);return {t:tidyLine(x),indent:x.length-x.trimStart().length,blank:!x.trim()};});
+  const nonblank=rows.filter(r=>!r.blank);
+  const sortedIndents=nonblank.map(r=>r.indent).sort((a,b)=>a-b);
+  const base=sortedIndents[Math.floor(sortedIndents.length*.12)]||0;
+  const sections=[];let section={label:"Opening",blocks:[]},state="action",previousBlank=true,speechIndent=null;
+  let paragraph=null;
+  function flush(){if(paragraph){section.blocks.push(paragraph);paragraph=null;}}
+  function add(kind,t,join=false){
+    if(join && paragraph && paragraph.kind===kind){paragraph.text+=" "+t;return;}
+    flush();paragraph={kind,text:t};if(!join)flush();
+  }
+  function startScene(t){
+    flush();if(section.blocks.length)sections.push(section);
+    section={label:t,blocks:[{kind:"scene",text:t}]};state="action";
+  }
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    if(r.blank){flush();previousBlank=true;state="action";speechIndent=null;continue;}
+    let t=r.t;
+    // A standalone scene number followed by its heading.
+    if(/^\d+[A-Z]?$/.test(t) && rows[i+1] && scenePattern.test(rows[i+1].t)){
+      t=t+" "+rows[++i].t;
+    }
+    if(scenePattern.test(t)){startScene(t);previousBlank=false;continue;}
+    if(transitionPattern.test(t)){add("transition",t);state="action";previousBlank=false;continue;}
+    const next=rows[i+1];
+    if(isCue(t,r.indent,base,next,previousBlank)){
+      add("character",t);state="dialogue";speechIndent=null;previousBlank=false;continue;
+    }
+    if(state==="dialogue"){
+      if(/^\(.*\)$/.test(t)){add("parenthetical",t);}
+      else if(speechIndent!==null && r.indent+8<speechIndent){add("action",t,true);state="action";speechIndent=null;}
+      else {add("dialogue",t,true);speechIndent=r.indent;}
+    }else add("action",t,true);
+    previousBlank=false;
+  }
+  flush();if(section.blocks.length)sections.push(section);
+  return {sections,scenes:sections.filter(s=>s.blocks[0]?.kind==="scene").length,characters:sections.reduce((n,s)=>n+s.blocks.filter(b=>b.kind==="character").length,0),words:nonblank.map(r=>r.t).join(" ").split(/\s+/).filter(Boolean).length,sourceLines:nonblank.length};
+}
+const chapterCSS=`html { color: #222; } body { font-family: serif; line-height: 1.5; margin: 5% 6%; } h1.scene { font-family: sans-serif; font-size: 1.08em; line-height: 1.4; margin: 0 0 1.1em; page-break-after: avoid; break-after: avoid; } p { margin: .6em 0; text-indent: 0; } p.action { margin: .75em 0; } p.character { text-align: center; font-weight: bold; margin: 1.05em 0 .12em; page-break-after: avoid; break-after: avoid; } p.dialogue { margin: .12em 12% .68em; } p.parenthetical { font-style: italic; margin: .05em 16% .12em; page-break-after: avoid; break-after: avoid; } p.transition { text-align: right; font-weight: bold; margin: 1em 0; } nav ol { padding-left: 1.3em; } nav li { margin: .4em 0; } a { text-decoration: none; }`;
+function blockMarkup(b){return b.kind==="scene"?`<h1 class="scene">${xml(b.text)}</h1>`:`<p class="${b.kind}">${xml(b.text)}</p>`;}
+function makeXHTML(title,body,lang){return `<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${xml(lang)}" xml:lang="${xml(lang)}"><head><title>${xml(title)}</title><meta charset="utf-8"/><link rel="stylesheet" type="text/css" href="style.css"/></head><body>${body}</body></html>`;}
+function uniqueId(){return "urn:uuid:"+(globalThis.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);}));}
+function buildEPUB(parsed,meta){
+  const title=meta.title||"Screenplay",author=meta.author||"",lang=meta.lang||"en",id=uniqueId();
+  if(!parsed.sections.length)throw new Error("没有可导出的剧本内容。");
+  const now=new Date().toISOString().replace(/\.\d{3}Z$/,"Z");
+  const files=[["mimetype","application/epub+zip"],["META-INF/container.xml",'<?xml version="1.0" encoding="utf-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],["OEBPS/style.css",chapterCSS]];
+  let manifest='<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/>',spine="",toc="";
+  parsed.sections.forEach((section,i)=>{
+    const sid="s"+(i+1),href=sid+".xhtml",label=section.label==="Opening"?(lang==="zh"?"开篇":"Opening"):section.label;
+    manifest+=`<item id="${sid}" href="${href}" media-type="application/xhtml+xml"/>`;
+    spine+=`<itemref idref="${sid}"/>`;
+    toc+=`<li><a href="${href}">${xml(label)}</a></li>`;
+    files.push(["OEBPS/"+href,makeXHTML(label,section.blocks.map(blockMarkup).join("\n"),lang)]);
+  });
+  files.push(["OEBPS/nav.xhtml",makeXHTML("Contents",`<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>${toc}</ol></nav>`,lang)]);
+  files.push(["OEBPS/content.opf",`<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="${xml(lang)}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="pub-id">${xml(id)}</dc:identifier><dc:title>${xml(title)}</dc:title><dc:language>${xml(lang)}</dc:language>${author?`<dc:creator>${xml(author)}</dc:creator>`:""}<meta property="dcterms:modified">${now}</meta></metadata><manifest>${manifest}</manifest><spine>${spine}</spine></package>`]);
+  return zipStore(files);
+}
+// ZIP store: EPUB requires the first mimetype entry to be uncompressed.
+const crcTable=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let j=0;j<8;j++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;t[i]=c>>>0;}return t;})();
+function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0;}
+function zipStore(files){
+  const chunks=[],central=[];let pos=0;
+  const put=(v,d)=>chunks.push(v);
+  for(const [name,content] of files){
+    const n=enc.encode(name),data=typeof content==="string"?enc.encode(content):content;
+    const crc=crc32(data),h=new Uint8Array(30+n.length),v=new DataView(h.buffer);
+    v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(8,0,true);v.setUint16(12,0x21,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,n.length,true);h.set(n,30);
+    put(h);put(data);
+    const c=new Uint8Array(46+n.length),cv=new DataView(c.buffer);
+    cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x800,true);cv.setUint16(10,0,true);cv.setUint16(14,0x21,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,n.length,true);cv.setUint32(42,pos,true);c.set(n,46);central.push(c);pos+=h.length+data.length;
+  }
+  const centralSize=central.reduce((a,b)=>a+b.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,pos,true);
+  const out=new Uint8Array(pos+centralSize+22);let at=0;for(const a of [...chunks,...central,end]){out.set(a,at);at+=a.length;}return out;
+}
+const SAMPLE=`THE SILENT STATION
+
+1     INT. OBSERVATION MODULE - NIGHT
+
+      The station turns slowly above an unlit moon.
+      Mira opens a panel, searching for a spare fuse.
+
+                              MIRA
+                    (quietly)
+                    You said the lights would work.
+
+                              JUN
+                    They do. The station is just sleeping.
+
+      A blue indicator flickers once.
+
+2     EXT. STATION - NIGHT
+
+      A distant point of light drifts toward the docking ring.
+
+                              FADE OUT.`;
+function init(){
+  const $=id=>document.getElementById(id);
+  let current=null;
+  const status=(message,kind="")=>{$("status").textContent=message;$("status").className="status "+kind;};
+  function show(parsed,method){
+    $("preview").replaceChildren();$("stats").replaceChildren();$("stats").hidden=false;
+    for(const [num,label] of [[parsed.scenes,"场景"],[parsed.characters,"人物提示"],[parsed.words.toLocaleString(),"词"]]){
+      const el=document.createElement("span");el.className="stat";const b=document.createElement("b");b.textContent=num;el.append(b,document.createTextNode(label));$("stats").append(el);
+    }
+    let n=0;
+    for(const section of parsed.sections){
+      for(const block of section.blocks){
+        if(n++>=28)break;
+        const el=document.createElement(block.kind==="scene"?"h3":"p");el.className=block.kind;el.textContent=block.text;$("preview").append(el);
+      }
+      if(n>=28)break;
+    }
+    $("export").disabled=false;$("reset").disabled=false;
+    status(`已识别：${method}。`+(parsed.scenes?" 可以导出。":" 未识别到标准场景标题；仍可导出正文。"),parsed.scenes?"good":"");
+  }
+  function importRaw(raw,filename,forceTitle){
+    const source=extractInput(raw,filename);
+    const parsed=parseScreenplay(source.text);
+    if(!parsed.sourceLines)throw new Error("文件中没有可识别的文本。");
+    current=parsed;const fallback=filename.replace(/\.[^.]+$/,"").replace(/[_]+/g," ");
+    $("title").value=forceTitle||source.suggestedTitle||fallback||"Screenplay";
+    $("fileName").textContent=filename;
+    show(parsed,source.method);
+  }
+  async function loadFile(file){
+    if(!file)return;
+    try{
+      if(file.size>25*1024*1024)throw new Error("文件超过 25 MB；请另存剧本正文为 TXT 再试。");
+      $("export").disabled=true;status("正在读取剧本…");
+      const bytes=await file.arrayBuffer();
+      let raw=new TextDecoder("utf-8").decode(bytes);
+      // Older Windows web pages sometimes use Windows-1252 rather than UTF-8.
+      const charset=raw.slice(0,4096).match(/charset\s*=\s*["']?([\w-]+)/i)?.[1];
+      if(charset && !/^utf-?8$/i.test(charset)){try{raw=new TextDecoder(charset).decode(bytes);}catch(_){}}
+      importRaw(raw,file.name);
+    }catch(e){current=null;status(e.message||"读取失败。","error");$("export").disabled=true;$("reset").disabled=false;}
+  }
+  function clear(){
+    current=null;$("input").value="";$("title").value="";$("author").value="";$("fileName").textContent="尚未选择文件";$("stats").hidden=true;$("stats").replaceChildren();
+    $("preview").innerHTML='<div class="empty">导入后可预览前几段内容。<br><button class="demo-link" id="demo">试用原创示例</button></div>';
+    $("demo").addEventListener("click",demo);$("export").disabled=true;$("reset").disabled=true;status("");
+  }
+  function demo(){importRaw(SAMPLE,"原创示例.txt","The Silent Station");$("author").value="Original demo";}
+  $("input").addEventListener("change",e=>loadFile(e.target.files[0]));
+  $("drop").addEventListener("dragover",e=>{e.preventDefault();$("drop").classList.add("over");});
+  $("drop").addEventListener("dragleave",()=>$("drop").classList.remove("over"));
+  $("drop").addEventListener("drop",e=>{e.preventDefault();$("drop").classList.remove("over");loadFile(e.dataTransfer.files[0]);});
+  $("reset").addEventListener("click",clear);$("demo").addEventListener("click",demo);
+  $("export").addEventListener("click",()=>{
+    if(!current)return;
+    try{
+      const title=$("title").value.trim()||"Screenplay";
+      const bytes=buildEPUB(current,{title,author:$("author").value.trim(),lang:$("language").value});
+      let name=title.replace(/[<>:"/\\|?*\x00-\x1f]/g,"_").replace(/[. ]+$/g,"").trim()||"Screenplay";
+      if(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(name))name="_"+name;
+      const url=URL.createObjectURL(new Blob([bytes],{type:"application/epub+zip"}));
+      const a=document.createElement("a");a.href=url;a.download=name+".epub";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      status(`EPUB 已生成（${(bytes.length/1024).toFixed(1)} KB），请查看浏览器下载。`,"good");
+    }catch(e){status("导出失败："+e.message,"error");}
+  });
+}
+if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
+</script>
+</body>
+</html>
